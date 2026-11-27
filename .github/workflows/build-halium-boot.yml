@@ -17,14 +17,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential bc bison flex libssl-dev \
-            device-tree-compiler libncurses5-dev libfdt-dev wget cpio
+            device-tree-compiler libncurses5-dev wget cpio
 
-      - name: Build dtbtool-exynos & osm0sis mkbootimg
+      - name: Build osm0sis mkbootimg
         run: |
           mkdir -p tools
-          git clone --depth=1 https://github.com/dsankouski/dtbtool-exynos.git tools/dtbtool-exynos
-          gcc -O2 tools/dtbtool-exynos/dtbtool-exynos.c -lfdt -o tools/dtbtool-exynos/dtbtool-exynos
-
           git clone --depth=1 https://github.com/osm0sis/mkbootimg.git tools/mkbootimg
           make -C tools/mkbootimg
 
@@ -48,10 +45,44 @@ jobs:
       - name: Pack dt.img & halium-boot.img
         run: |
           mkdir -p halium_pack
-          DTB_FILES=$(find arch/arm64/boot/dts/ -name "*m10lte*.dtb")
-          [ -z "$DTB_FILES" ] && DTB_FILES=$(find arch/arm64/boot/dts/ -name "*.dtb")
-          echo "Membungkus DTB: $DTB_FILES"
-          ./tools/dtbtool-exynos/dtbtool-exynos -o halium_pack/dt.img $DTB_FILES
+          python3 - << 'EOF'
+          import glob, os, struct, subprocess
+
+          dtbs = sorted(glob.glob("arch/arm64/boot/dts/*.dtb"))
+          assert dtbs, "Tidak ada file .dtb ditemukan!"
+
+          def fdt_u32(dtb, prop, default=0):
+              res = subprocess.run(["fdtget", "-t", "u", dtb, "/", prop], capture_output=True, text=True)
+              if res.returncode == 0 and res.stdout.strip():
+                  return int(res.stdout.strip().split()[0])
+              return default
+
+          page_size = 2048
+          def align(val):
+              return (val + page_size - 1) // page_size * page_size
+
+          entries = []
+          offset = align(12 + 32 * len(dtbs))
+          for dtb in dtbs:
+              data = open(dtb, "rb").read()
+              padded_size = align(len(data))
+              chip = fdt_u32(dtb, "model_info-chip", 7870)
+              plat = fdt_u32(dtb, "model_info-platform", 0)
+              sub = fdt_u32(dtb, "model_info-subtype", 0)
+              rev = fdt_u32(dtb, "model_info-hw_rev", 0)
+              rev_end = fdt_u32(dtb, "model_info-hw_rev_end", 255)
+              print(f"DTB: {os.path.basename(dtb)} | chip={chip} plat={plat} sub={sub} rev={rev}-{rev_end}")
+              entries.append((chip, plat, sub, rev, rev_end, offset, padded_size, 0, data))
+              offset += padded_size
+
+          with open("halium_pack/dt.img", "wb") as f:
+              f.write(struct.pack("<4sII", b"DTBH", 2, len(entries)))
+              for e in entries:
+                  f.write(struct.pack("<8I", *e[:8]))
+              f.write(b"\x00" * (align(12 + 32 * len(entries)) - (12 + 32 * len(entries))))
+              for e in entries:
+                  f.write(e[8] + b"\x00" * (e[6] - len(e[8])))
+          EOF
 
           wget -O halium_pack/initrd.img-touch https://github.com/Halium/initramfs-tools-halium/releases/latest/download/initrd.img-touch-arm64
 
