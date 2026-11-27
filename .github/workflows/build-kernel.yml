@@ -23,7 +23,7 @@ jobs:
           mkdir -p ../PLATFORM/prebuilts/gcc/linux-x86/aarch64
           git clone --depth=1 https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9.git ../PLATFORM/prebuilts/gcc/linux-x86/aarch64/aarch64-linux-android-4.9
 
-      - name: Compile Kernel
+      - name: Patch Host DTC & Compile Kernel
         run: |
           export ARCH=arm64
           export SUBARCH=arm64
@@ -31,6 +31,7 @@ jobs:
           export PLATFORM_VERSION=10.0.0
           export CROSS_COMPILE=$(realpath ../PLATFORM/prebuilts/gcc/linux-x86/aarch64/aarch64-linux-android-4.9/bin/aarch64-linux-android-)
 
+          sed -i 's/^YYLTYPE yylloc;/extern YYLTYPE yylloc;/' scripts/dtc/dtc-lexer.lex.c_shipped
           yes "" | make ARCH=arm64 m10lte_sea_open_defconfig
           make ARCH=arm64 CROSS_COMPILE="$CROSS_COMPILE" -j$(nproc)
           ls -lh arch/arm64/boot/
