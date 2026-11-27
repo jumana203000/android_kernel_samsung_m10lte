@@ -1,4 +1,4 @@
-name: Build Halium Boot M10
+name: Build Halium Boot M10 salah
 
 on:
   workflow_dispatch:
