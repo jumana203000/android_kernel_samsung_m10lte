@@ -21,5 +21,7 @@ jobs:
       - name: Generate .config & Cek Syarat Halium
         run: |
           git clone --depth=1 https://github.com/Halium/halium-scripts.git
-          make ARCH=arm64 m10lte_sea_open_defconfig
+          export ANDROID_MAJOR_VERSION=q
+          export PLATFORM_VERSION=10.0.0
+          yes "" | make ARCH=arm64 m10lte_sea_open_defconfig
           ./halium-scripts/check-kernel-config .config || true
