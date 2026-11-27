@@ -18,17 +18,73 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential bc bison flex libssl-dev
 
-      - name: Generate .config & Cek Syarat Halium
+      - name: Generate .config & Cek Syarat Droidian/Halium
         run: |
           export ANDROID_MAJOR_VERSION=q
           export PLATFORM_VERSION=10.0.0
           yes "" | make ARCH=arm64 m10lte_sea_open_defconfig
-          git clone https://github.com/Halium/halium-scripts.git
-          SCRIPT=$(find halium-scripts -name "*kernel-config*" -type f | head -n 1)
-          if [ -z "$SCRIPT" ]; then
-            cd halium-scripts && (git checkout halium-10.0 || git checkout halium-9.0 || true)
-            cd ..
-            SCRIPT=$(find halium-scripts -name "*kernel-config*" -type f | head -n 1)
-          fi
-          echo "Menjalankan: $SCRIPT"
-          bash "$SCRIPT" .config || true
+
+          REQUIRED_CONFIGS=(
+            CONFIG_ANDROID
+            CONFIG_ANDROID_BINDER_IPC
+            CONFIG_ASHMEM
+            CONFIG_DEVTMPFS
+            CONFIG_CGROUPS
+            CONFIG_CGROUP_FREEZER
+            CONFIG_CGROUP_DEVICE
+            CONFIG_CPUSETS
+            CONFIG_CGROUP_CPUACCT
+            CONFIG_MEMCG
+            CONFIG_CGROUP_SCHED
+            CONFIG_BLK_CGROUP
+            CONFIG_NAMESPACES
+            CONFIG_UTS_NS
+            CONFIG_IPC_NS
+            CONFIG_USER_NS
+            CONFIG_PID_NS
+            CONFIG_NET_NS
+            CONFIG_INOTIFY_USER
+            CONFIG_SIGNALFD
+            CONFIG_TIMERFD
+            CONFIG_EPOLL
+            CONFIG_FHANDLE
+            CONFIG_AUTOFS4_FS
+            CONFIG_TMPFS_POSIX_ACL
+            CONFIG_TMPFS_XATTR
+            CONFIG_SECCOMP
+            CONFIG_SECCOMP_FILTER
+            CONFIG_SECURITY_APPARMOR
+            CONFIG_DEFAULT_SECURITY_APPARMOR
+            CONFIG_AUDIT
+            CONFIG_DEVPTS_MULTIPLE_DEVS
+            CONFIG_VETH
+            CONFIG_BRIDGE
+            CONFIG_BRIDGE_NETFILTER
+            CONFIG_IP_NF_IPTABLES
+            CONFIG_IP_NF_FILTER
+            CONFIG_IP_NF_TARGET_MASQUERADE
+            CONFIG_NETFILTER_XT_MATCH_ADDRTYPE
+            CONFIG_NETFILTER_XT_MATCH_CONNTRACK
+            CONFIG_OVERLAY_FS
+            CONFIG_MACVLAN
+            CONFIG_DUMMY
+            CONFIG_CRYPTO_USER_API_HASH
+            CONFIG_CRYPTO_USER_API_SKCIPHER
+            CONFIG_INPUT_UINPUT
+            CONFIG_VT
+            CONFIG_UNIX98_PTYS
+            CONFIG_USB_CONFIGFS
+            CONFIG_USB_CONFIGFS_RNDIS
+            CONFIG_USB_CONFIGFS_F_FS
+          )
+
+          echo "=== HASIL PENGECEKAN CONFIG DROIDIAN / HALIUM ==="
+          for cfg in "${REQUIRED_CONFIGS[@]}"; do
+            if grep -q "^${cfg}=y" .config; then
+              echo "[OK] $cfg=y"
+            elif grep -q "^${cfg}=m" .config; then
+              echo "[MODUL - UBAH KE Y] $cfg=m"
+            else
+              echo "[KURANG / MATI] $cfg"
+            fi
+          done
