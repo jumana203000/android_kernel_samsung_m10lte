@@ -1,0 +1,25 @@
+name: Cek Kernel Config Halium
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check-config:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout Kernel Source
+        uses: actions/checkout@v4
+        with:
+          depth: 1
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bc bison flex libssl-dev
+
+      - name: Generate .config & Cek Syarat Halium
+        run: |
+          git clone --depth=1 https://github.com/Halium/halium-scripts.git
+          make ARCH=arm64 m10lte_sea_open_defconfig
+          ./halium-scripts/check-kernel-config .config || true
